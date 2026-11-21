@@ -69,6 +69,24 @@ void cache_blocking(const Matrix &a, const Matrix &b, Matrix &x) { // TODO
   //
 }
 
+// ========================== Kernel rerouting
+//===========================================
+
+namespace internal {
+void dispatch(Kernel kernel, const Matrix &a, const Matrix &b, Matrix &x) {
+  switch (kernel) {
+  case Kernel::Naive:
+    naive(a, b, x);
+    break;
+  case Kernel::IKJ:
+    ikj(a, b, x);
+    break;
+  default:
+    throw std::invalid_argument("Unknown Kernel");
+  }
+}
+} // namespace internal
+
 // ========================== Wrapper functions
 // ========================================
 
@@ -83,7 +101,7 @@ Matrix matmul(const Matrix &a, const Matrix &b) {
 }
 
 std::tuple<Matrix, std::unordered_map<std::string, double>>
-benchmark_matmul(const Matrix &a, const Matrix &b) {
+benchmark_matmul(const Matrix &a, const Matrix &b, Kernel kernel) {
   validate_matmul_inputs(a, b);
 
   std::unordered_map<std::string, double> times;
@@ -101,7 +119,7 @@ benchmark_matmul(const Matrix &a, const Matrix &b) {
       std::chrono::duration<double, std::milli>(end - start).count();
 
   start = std::chrono::steady_clock::now();
-  multiply(a, b, x);
+  internal::dispatch(kernel, a, b, x);
   end = std::chrono::steady_clock::now();
   times["multiplication"] =
       std::chrono::duration<double, std::milli>(end - start).count();

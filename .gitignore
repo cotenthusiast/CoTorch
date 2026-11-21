@@ -22,7 +22,8 @@ htmlcov/
 docs/_build/
 
 # ---- Benchmark results ----
-/benchmark_results/
+benchmarks/*
+!benchmarks/README.md
 run_*.json
 run_*.jsonl
 

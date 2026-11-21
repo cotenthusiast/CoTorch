@@ -2,6 +2,7 @@ import argparse
 import json
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("-m", "--matrix_size", type=int, required=True)
     parser.add_argument("-s", "--seed", default=42, type=int)
     parser.add_argument("-f", "--path", type=Path, help="Subfolder inside benchmarks")
-    parser.add_argument("-k", "--kernel", choices=KERNELS.keys(), default="naive")
+    parser.add_argument("-k", "--kernel", choices=KERNELS.keys(), required=True)
     args = parser.parse_args(argv)
 
     if args.iterations <= 0:
@@ -52,8 +53,8 @@ def resolve_results_dir(subpath: Path | None) -> Path:
     return results_dir
 
 
-def run_cotorch_naive(m1, m2):
-    return cotorch.benchmark_matmul(m1.tolist(), m2.tolist())
+def run_cotorch(m1, m2, kernel):
+    return cotorch.benchmark_matmul(m1.tolist(), m2.tolist(), kernel)
 
 
 def run_numpy(m1, m2):
@@ -63,7 +64,11 @@ def run_numpy(m1, m2):
     return c, {"allocation": None, "initialization": None, "multiplication": t * 1000}
 
 
-KERNELS = {"naive": run_cotorch_naive, "numpy": run_numpy}
+KERNELS = {
+    "naive": partial(run_cotorch, kernel=cotorch.Kernel.Naive),
+    "ikj": partial(run_cotorch, kernel=cotorch.Kernel.IKJ),
+    "numpy": run_numpy,
+}
 
 
 def run_benchmark(
