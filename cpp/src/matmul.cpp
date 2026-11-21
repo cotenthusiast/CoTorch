@@ -8,6 +8,9 @@
 #include <unordered_map>
 #include <vector>
 
+// ======================= Reusable Methods
+// ============================================
+
 void validate_matmul_inputs(const Matrix &a, const Matrix &b) {
   // Check for empty matrices or rows
   if (a.empty() || b.empty() || a[0].empty() || b[0].empty()) {
@@ -38,7 +41,11 @@ void initialize(Matrix &x) {
   //
 }
 
-void multiply(const Matrix &a, const Matrix &b, Matrix &x) {
+// ========================= Actual multiplication methods
+// =============================
+
+void naive(const Matrix &a, const Matrix &b,
+           Matrix &x) { // TODO rename to naive
   for (std::size_t i = 0; i < a.size(); i++) {
     for (std::size_t j = 0; j < b[0].size(); j++) {
       for (std::size_t k = 0; k < a[i].size(); k++) {
@@ -48,12 +55,29 @@ void multiply(const Matrix &a, const Matrix &b, Matrix &x) {
   }
 }
 
+void ikj(const Matrix &a, const Matrix &b, Matrix &x) {
+  for (std::size_t i = 0; i < a.size(); i++) {
+    for (std::size_t k = 0; k < a[i].size(); k++) {
+      for (std::size_t j = 0; j < b[0].size(); j++) {
+        x[i][j] += a[i][k] * b[k][j];
+      }
+    }
+  }
+}
+
+void cache_blocking(const Matrix &a, const Matrix &b, Matrix &x) { // TODO
+  //
+}
+
+// ========================== Wrapper functions
+// ========================================
+
 Matrix matmul(const Matrix &a, const Matrix &b) {
   validate_matmul_inputs(a, b);
 
   Matrix x = allocate(a, b);
   initialize(x);
-  multiply(a, b, x);
+  ikj(a, b, x);
 
   return x;
 }
