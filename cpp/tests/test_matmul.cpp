@@ -1,4 +1,5 @@
-// Tests for cotorch::matmul. Plain executable, no framework: exit non-zero on failure.
+// Tests for cotorch::matmul. Plain executable, no framework: exit non-zero on
+// failure.
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -10,32 +11,27 @@
 static const float rTol = 1e-5f;
 static const float aTol = 1e-6f;
 
-// Returns true if both matrices have the same shape and every element matches within tolerance.
-static bool matrices_equal(const Matrix& actual, const Matrix& expected)
-{
+// Returns true if both matrices have the same shape and every element matches
+// within tolerance.
+static bool matrices_equal(const Matrix &actual, const Matrix &expected) {
   if (actual.size() != expected.size())
     return false;
 
-  for (std::size_t i = 0; i < actual.size(); i++)
-  {
+  for (std::size_t i = 0; i < actual.size(); i++) {
     if (actual[i].size() != expected[i].size())
       return false;
 
-    for (std::size_t j = 0; j < actual[i].size(); j++)
-    {
+    for (std::size_t j = 0; j < actual[i].size(); j++) {
       const float a = actual[i][j];
       const float e = expected[i][j];
 
       if (std::isnan(a) || std::isnan(e))
         return false;
 
-      if (std::isinf(a) || std::isinf(e))
-      {
+      if (std::isinf(a) || std::isinf(e)) {
         if (a != e)
           return false;
-      }
-      else if (std::fabs(a - e) > aTol + rTol * std::fabs(e))
-      {
+      } else if (std::fabs(a - e) > aTol + rTol * std::fabs(e)) {
         return false;
       }
     }
@@ -45,21 +41,16 @@ static bool matrices_equal(const Matrix& actual, const Matrix& expected)
 }
 
 // Returns true if matmul(a, b) throws std::invalid_argument.
-static bool throws_invalid_argument(const Matrix& a, const Matrix& b)
-{
-  try
-  {
+static bool throws_invalid_argument(const Matrix &a, const Matrix &b) {
+  try {
     matmul(a, b);
-  }
-  catch (const std::invalid_argument&)
-  {
+  } catch (const std::invalid_argument &) {
     return true;
   }
   return false;
 }
 
-bool test_dimensions()
-{
+bool test_dimensions() {
   // Check the output shape
   // (2x3) * (3x4) -> (2x4)
   Matrix a(2, std::vector<float>(3, 1.0f));
@@ -67,8 +58,7 @@ bool test_dimensions()
   Matrix c = matmul(a, b);
   if (c.size() != 2)
     return false;
-  for (const auto& row : c)
-  {
+  for (const auto &row : c) {
     if (row.size() != 4)
       return false;
   }
@@ -88,8 +78,7 @@ bool test_dimensions()
   return true;
 }
 
-bool test_correctness()
-{
+bool test_correctness() {
   // Compare with a manually calculated expected matrix
 
   // Ordinary: (2x3) * (3x2)
@@ -125,13 +114,12 @@ bool test_correctness()
   return true;
 }
 
-bool test_invalid_dimensions()
-{
+bool test_invalid_dimensions() {
   // Verify that invalid inputs throw
-  Matrix a = {{1, 2, 3}, {4, 5, 6}};  // 2x3
+  Matrix a = {{1, 2, 3}, {4, 5, 6}}; // 2x3
 
   // Columns of A (3) do not match rows of B (2)
-  Matrix b = {{1, 2}, {3, 4}};  // 2x2
+  Matrix b = {{1, 2}, {3, 4}}; // 2x2
   if (!throws_invalid_argument(a, b))
     return false;
 
@@ -142,8 +130,7 @@ bool test_invalid_dimensions()
   return true;
 }
 
-bool test_empty_matrices()
-{
+bool test_empty_matrices() {
   // Verify that empty matrices throw
   Matrix valid = {{1, 2}, {3, 4}};
   Matrix no_rows;
@@ -163,11 +150,10 @@ bool test_empty_matrices()
   return true;
 }
 
-bool test_irregular_matrices()
-{
+bool test_irregular_matrices() {
   // Verify that irregular matrices throw
   Matrix valid = {{1, 2}, {3, 4}};
-  Matrix irregular = {{1, 2}, {3}};  // second row is shorter
+  Matrix irregular = {{1, 2}, {3}}; // second row is shorter
 
   // Irregular first operand
   if (!throws_invalid_argument(irregular, valid))
@@ -189,29 +175,24 @@ bool test_irregular_matrices()
 
 int main() {
   // Run the individual tests
-  struct Test
-  {
-    const char* name;
+  struct Test {
+    const char *name;
     bool (*run)();
   };
   const Test tests[] = {
-    {"test_dimensions", test_dimensions},
-    {"test_correctness", test_correctness},
-    {"test_invalid_dimensions", test_invalid_dimensions},
-    {"test_empty_matrices", test_empty_matrices},
-    {"test_irregular_matrices", test_irregular_matrices},
+      {"test_dimensions", test_dimensions},
+      {"test_correctness", test_correctness},
+      {"test_invalid_dimensions", test_invalid_dimensions},
+      {"test_empty_matrices", test_empty_matrices},
+      {"test_irregular_matrices", test_irregular_matrices},
   };
 
   int failures = 0;
-  for (const Test& test : tests)
-  {
+  for (const Test &test : tests) {
     bool passed = false;
-    try
-    {
+    try {
       passed = test.run();
-    }
-    catch (const std::exception& e)
-    {
+    } catch (const std::exception &e) {
       std::fprintf(stderr, "%s threw unexpectedly: %s\n", test.name, e.what());
     }
     std::printf("%s: %s\n", test.name, passed ? "PASS" : "FAIL");
