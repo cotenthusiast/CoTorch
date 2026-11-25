@@ -64,11 +64,14 @@ def run_numpy(m1, m2):
     return c, {"allocation": None, "initialization": None, "multiplication": t * 1000}
 
 
+# Every registered C++ kernel (lower-cased enum name), plus the NumPy baseline.
 KERNELS = {
-    "naive": partial(run_cotorch, kernel=cotorch.Kernel.Naive),
-    "ikj": partial(run_cotorch, kernel=cotorch.Kernel.IKJ),
-    "numpy": run_numpy,
-}
+    name.lower(): partial(run_cotorch, kernel=kernel)
+    for name, kernel in cotorch.Kernel.__members__.items()
+} | {"numpy": run_numpy}
+
+# Options each kernel runs with. Kernels not listed here take none.
+KERNEL_OPTIONS = {"blocked": {"block_size": cotorch._core.DEFAULT_BLOCK_SIZE}}
 
 
 def run_benchmark(
@@ -85,7 +88,7 @@ def run_benchmark(
 
 
 def write_results(
-    path: Path, metadata: dict[str, int | str], timings: list[dict[str, float]]
+    path: Path, metadata: dict[str, int | str | dict], timings: list[dict[str, float]]
 ) -> None:
     file = path / f"run_{metadata['timestamp']}.json"
     with open(file, "w") as f:
@@ -98,6 +101,7 @@ def main():
     args = parse_args()
     metadata = {
         "kernel": args.kernel,
+        "kernel_options": KERNEL_OPTIONS.get(args.kernel, {}),
         "matrix_size": args.matrix_size,
         "iterations": args.iterations,
         "seed": args.seed,
