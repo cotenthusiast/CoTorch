@@ -1,5 +1,8 @@
 import argparse
 import json
+import os
+import platform
+import sys
 import time
 from datetime import datetime
 from functools import partial
@@ -9,8 +12,14 @@ import numpy as np
 
 import cotorch
 
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
 BENCHMARKS_DIR = (Path(__file__).resolve().parent.parent / "benchmarks").resolve()
 RESULTS_DIR = BENCHMARKS_DIR / "results"
+CPU_SYSFS = Path("/sys/devices/system/cpu")
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -53,6 +62,46 @@ def resolve_results_dir(subpath: Path | None) -> Path:
     return results_dir
 
 
+def read_file(path: Path) -> str | None:
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return None
+
+
+def pinned_cpu() -> int:
+    # With `taskset -c N` the affinity set is {N}; otherwise this is the lowest core.
+    return min(os.sched_getaffinity(0))
+
+
+def cpu_freq_mhz(cpu: int) -> float | None:
+    if psutil is not None:
+        return psutil.cpu_freq(percpu=True)[cpu].current
+    khz = read_file(CPU_SYSFS / f"cpu{cpu}/cpufreq/scaling_cur_freq")
+    return None if khz is None else int(khz) / 1000
+
+
+def cpu_metadata(cpu: int) -> dict[str, int | str | bool | None]:
+    cpuinfo = (read_file(Path("/proc/cpuinfo")) or "").splitlines()
+    model = next(
+        (
+            line.split(":", 1)[1].strip()
+            for line in cpuinfo
+            if line.startswith("model name")
+        ),
+        platform.processor(),
+    )
+    boost = read_file(CPU_SYSFS / f"cpu{cpu}/cpufreq/boost") or read_file(
+        CPU_SYSFS / "cpufreq/boost"
+    )
+    return {
+        "core": cpu,
+        "model": model,
+        "governor": read_file(CPU_SYSFS / f"cpu{cpu}/cpufreq/scaling_governor"),
+        "boost": None if boost is None else boost == "1",
+    }
+
+
 def run_cotorch(m1, m2, kernel):
     return cotorch.benchmark_matmul(m1.tolist(), m2.tolist(), kernel)
 
@@ -75,15 +124,19 @@ KERNEL_OPTIONS = {"blocked": {"block_size": cotorch._core.DEFAULT_BLOCK_SIZE}}
 
 
 def run_benchmark(
-    kernel, n: int, m1: np.ndarray, m2: np.ndarray
+    kernel, n: int, m1: np.ndarray, m2: np.ndarray, cpu: int
 ) -> list[dict[str, float]]:
     reference = m1 @ m2
     results = []
     for _ in range(n):
+        freq_before = cpu_freq_mhz(cpu)
         result = kernel(m1, m2)
+        freq_after = cpu_freq_mhz(cpu)
         if not np.allclose(np.array(result[0]), reference, rtol=1e-4, atol=1e-6):
             raise ValueError("Matmul output is incorrect")
-        results.append(result[1])
+        results.append(
+            result[1] | {"freq_before_mhz": freq_before, "freq_after_mhz": freq_after}
+        )
     return results
 
 
@@ -99,6 +152,7 @@ def write_results(
 
 def main():
     args = parse_args()
+    cpu = pinned_cpu()
     metadata = {
         "kernel": args.kernel,
         "kernel_options": KERNEL_OPTIONS.get(args.kernel, {}),
@@ -107,10 +161,17 @@ def main():
         "seed": args.seed,
         "time_unit": "ms",
         "timestamp": datetime.now().strftime("%Y%m%d_%H%M%S_%f"),
+        "cpu": cpu_metadata(cpu),
     }
+    if metadata["cpu"]["governor"] != "performance":
+        print(
+            f"warning: CPU {cpu} governor is {metadata['cpu']['governor']!r}, "
+            "not 'performance'; timings may be noisy",
+            file=sys.stderr,
+        )
     m1, m2 = make_inputs(metadata["matrix_size"], metadata["seed"])
     path = resolve_results_dir(args.path)
-    timings = run_benchmark(KERNELS[args.kernel], metadata["iterations"], m1, m2)
+    timings = run_benchmark(KERNELS[args.kernel], metadata["iterations"], m1, m2, cpu)
     write_results(path, metadata, timings)
 
 
