@@ -45,8 +45,8 @@ void initialize(Matrix &x) {
 // ========================= Actual multiplication methods
 // =============================
 
-void naive(const Matrix &a, const Matrix &b,
-           Matrix &x) { // TODO rename to naive
+void naive(const Matrix &a, const Matrix &b, Matrix &x,
+           const KernelOptions &) { // TODO rename to naive
   for (std::size_t i = 0; i < a.size(); i++) {
     for (std::size_t j = 0; j < b[0].size(); j++) {
       for (std::size_t k = 0; k < a[i].size(); k++) {
@@ -56,7 +56,7 @@ void naive(const Matrix &a, const Matrix &b,
   }
 }
 
-void ikj(const Matrix &a, const Matrix &b, Matrix &x) {
+void ikj(const Matrix &a, const Matrix &b, Matrix &x, const KernelOptions &) {
   for (std::size_t i = 0; i < a.size(); i++) {
     for (std::size_t k = 0; k < a[i].size(); k++) {
       for (std::size_t j = 0; j < b[0].size(); j++) {
@@ -78,7 +78,8 @@ void tiling_kernel(const Matrix &a, const Matrix &b, Matrix &x, std::size_t bs,
 }
 
 void cache_blocking(const Matrix &a, const Matrix &b, Matrix &x,
-                    std::size_t bs) {
+                    const KernelOptions &opts) {
+  const std::size_t bs = opts.block_size;
   if (bs == 0) {
     throw std::invalid_argument("Block size must be positive");
   }
@@ -95,14 +96,16 @@ void cache_blocking(const Matrix &a, const Matrix &b, Matrix &x,
 //===========================================
 
 namespace internal {
-void dispatch(Kernel kernel, const Matrix &a, const Matrix &b, Matrix &x) {
+void dispatch(Kernel kernel, const Matrix &a, const Matrix &b, Matrix &x,
+              const KernelOptions &opts) {
+  // One case per line of kernels.def.
   switch (kernel) {
-  case Kernel::Naive:
-    naive(a, b, x);
+#define COTORCH_KERNEL(name, function)                                         \
+  case Kernel::name:                                                           \
+    function(a, b, x, opts);                                                   \
     break;
-  case Kernel::IKJ:
-    ikj(a, b, x);
-    break;
+#include "cotorch/kernels.def"
+#undef COTORCH_KERNEL
   default:
     throw std::invalid_argument("Unknown Kernel");
   }
@@ -117,7 +120,7 @@ Matrix matmul(const Matrix &a, const Matrix &b) {
 
   Matrix x = allocate(a, b);
   initialize(x);
-  ikj(a, b, x);
+  ikj(a, b, x, KernelOptions{});
 
   return x;
 }
@@ -141,7 +144,7 @@ benchmark_matmul(const Matrix &a, const Matrix &b, Kernel kernel) {
       std::chrono::duration<double, std::milli>(end - start).count();
 
   start = std::chrono::steady_clock::now();
-  internal::dispatch(kernel, a, b, x);
+  internal::dispatch(kernel, a, b, x, KernelOptions{});
   end = std::chrono::steady_clock::now();
   times["multiplication"] =
       std::chrono::duration<double, std::milli>(end - start).count();
