@@ -1,5 +1,6 @@
 #include "cotorch/matmul.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <stdexcept>
@@ -65,8 +66,29 @@ void ikj(const Matrix &a, const Matrix &b, Matrix &x) {
   }
 }
 
-void cache_blocking(const Matrix &a, const Matrix &b, Matrix &x) { // TODO
-  //
+void tiling_kernel(const Matrix &a, const Matrix &b, Matrix &x, std::size_t bs,
+                   std::size_t ii, std::size_t kk, std::size_t jj) {
+  for (std::size_t i = ii; i < std::min(a.size(), ii + bs); i++) {
+    for (std::size_t k = kk; k < std::min(a[0].size(), kk + bs); k++) {
+      for (std::size_t j = jj; j < std::min(x[0].size(), jj + bs); j++) {
+        x[i][j] += a[i][k] * b[k][j];
+      }
+    }
+  }
+}
+
+void cache_blocking(const Matrix &a, const Matrix &b, Matrix &x,
+                    std::size_t bs) {
+  if (bs == 0) {
+    throw std::invalid_argument("Block size must be positive");
+  }
+  for (std::size_t ii = 0; ii < a.size(); ii += bs) {
+    for (std::size_t kk = 0; kk < a[0].size(); kk += bs) {
+      for (std::size_t jj = 0; jj < x[0].size(); jj += bs) {
+        tiling_kernel(a, b, x, bs, ii, kk, jj);
+      }
+    }
+  }
 }
 
 // ========================== Kernel rerouting
