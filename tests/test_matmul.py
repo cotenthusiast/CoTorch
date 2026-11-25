@@ -9,6 +9,17 @@ import cotorch
 ATOL = 1e-6
 RTOL = 1e-5
 
+KERNELS = pytest.mark.parametrize(
+    "kernel",
+    list(cotorch.Kernel.__members__.values()),
+    ids=list(cotorch.Kernel.__members__),
+)
+
+
+def random_matrix(rows, cols, seed):
+    rng = np.random.default_rng(seed)
+    return rng.random((rows, cols), dtype=np.float32).tolist()
+
 
 def assert_matrices_equal(actual, expected):
     assert len(actual) == len(expected), "Row count mismatch"
@@ -70,10 +81,28 @@ def assert_matrices_equal(actual, expected):
             [[0.3], [0.4]],
             id="fractional",
         ),
+        # Larger than the default block size (64), so tiling and the
+        # partial edge tiles are exercised.
+        pytest.param(
+            random_matrix(65, 65, seed=1),
+            random_matrix(65, 65, seed=2),
+            id="65x65-by-65x65",
+        ),
+        pytest.param(
+            random_matrix(129, 129, seed=3),
+            random_matrix(129, 129, seed=4),
+            id="129x129-by-129x129",
+        ),
+        pytest.param(
+            random_matrix(65, 129, seed=5),
+            random_matrix(129, 7, seed=6),
+            id="65x129-by-129x7",
+        ),
     ],
 )
-def test_matmul_matches_numpy(a, b):
-    actual = cotorch.matmul(a, b)
+@KERNELS
+def test_matmul_matches_numpy(a, b, kernel):
+    actual, _ = cotorch.benchmark_matmul(a, b, kernel)
 
     expected = (
             np.asarray(a, dtype=np.float32)
@@ -83,12 +112,13 @@ def test_matmul_matches_numpy(a, b):
     assert_matrices_equal(actual, expected)
 
 
-def test_known_result():
+@KERNELS
+def test_known_result(kernel):
     a = [[1, 2, 3], [4, 5, 6]]
     b = [[7, 8], [9, 10], [11, 12]]
 
     assert_matrices_equal(
-        cotorch.matmul(a, b),
+        cotorch.benchmark_matmul(a, b, kernel)[0],
         [[58, 64], [139, 154]],
     )
 
