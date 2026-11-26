@@ -1,0 +1,22 @@
+{"metadata": {"kernel": "numpy", "kernel_options": {}, "matrix_size": 1000, "iterations": 21, "seed": 42, "time_unit": "ms", "timestamp": "20261125_234611_549332", "cpu": {"core": 2, "model": "AMD Ryzen AI 7 350 w/ Radeon 860M", "governor": "performance", "boost": true}}}
+{"allocation": null, "initialization": null, "multiplication": 33.87312600534642, "freq_before_mhz": 1980.908, "freq_after_mhz": 1981.08}
+{"allocation": null, "initialization": null, "multiplication": 32.973228000628296, "freq_before_mhz": 1981.994, "freq_after_mhz": 1981.052}
+{"allocation": null, "initialization": null, "multiplication": 32.925539002462756, "freq_before_mhz": 1982.115, "freq_after_mhz": 1980.786}
+{"allocation": null, "initialization": null, "multiplication": 32.96040400164202, "freq_before_mhz": 1981.294, "freq_after_mhz": 1981.354}
+{"allocation": null, "initialization": null, "multiplication": 32.895712996833026, "freq_before_mhz": 1980.947, "freq_after_mhz": 1981.758}
+{"allocation": null, "initialization": null, "multiplication": 32.93856300297193, "freq_before_mhz": 1978.469, "freq_after_mhz": 1981.001}
+{"allocation": null, "initialization": null, "multiplication": 32.917994998570066, "freq_before_mhz": 1979.567, "freq_after_mhz": 1981.847}
+{"allocation": null, "initialization": null, "multiplication": 32.95872099988628, "freq_before_mhz": 1978.674, "freq_after_mhz": 1981.437}
+{"allocation": null, "initialization": null, "multiplication": 32.96451200003503, "freq_before_mhz": 1980.684, "freq_after_mhz": 1980.454}
+{"allocation": null, "initialization": null, "multiplication": 32.916481999563985, "freq_before_mhz": 1980.034, "freq_after_mhz": 1979.361}
+{"allocation": null, "initialization": null, "multiplication": 32.9442329966696, "freq_before_mhz": 1979.522, "freq_after_mhz": 1980.85}
+{"allocation": null, "initialization": null, "multiplication": 32.98677400016459, "freq_before_mhz": 1979.829, "freq_after_mhz": 1980.775}
+{"allocation": null, "initialization": null, "multiplication": 32.98552100022789, "freq_before_mhz": 1979.455, "freq_after_mhz": 1980.518}
+{"allocation": null, "initialization": null, "multiplication": 32.96688699629158, "freq_before_mhz": 1977.924, "freq_after_mhz": 1980.114}
+{"allocation": null, "initialization": null, "multiplication": 32.90959899459267, "freq_before_mhz": 1979.761, "freq_after_mhz": 1980.977}
+{"allocation": null, "initialization": null, "multiplication": 32.92533799685771, "freq_before_mhz": 1980.03, "freq_after_mhz": 1977.918}
+{"allocation": null, "initialization": null, "multiplication": 32.96796799986623, "freq_before_mhz": 1979.062, "freq_after_mhz": 1979.712}
+{"allocation": null, "initialization": null, "multiplication": 32.968278996122535, "freq_before_mhz": 1979.017, "freq_after_mhz": 1980.397}
+{"allocation": null, "initialization": null, "multiplication": 32.95671800151467, "freq_before_mhz": 1979.237, "freq_after_mhz": 1980.252}
+{"allocation": null, "initialization": null, "multiplication": 32.95217900449643, "freq_before_mhz": 1976.605, "freq_after_mhz": 1979.379}
+{"allocation": null, "initialization": null, "multiplication": 32.93800199753605, "freq_before_mhz": 1977.558, "freq_after_mhz": 1978.215}

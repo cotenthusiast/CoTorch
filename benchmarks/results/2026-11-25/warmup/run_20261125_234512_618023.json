@@ -1,0 +1,2 @@
+{"metadata": {"kernel": "numpy", "kernel_options": {}, "matrix_size": 512, "iterations": 1, "seed": 42, "time_unit": "ms", "timestamp": "20261125_234512_618023", "cpu": {"core": 2, "model": "AMD Ryzen AI 7 350 w/ Radeon 860M", "governor": "performance", "boost": true}}}
+{"allocation": null, "initialization": null, "multiplication": 4.723264995845966, "freq_before_mhz": 1982.311, "freq_after_mhz": 1981.261}

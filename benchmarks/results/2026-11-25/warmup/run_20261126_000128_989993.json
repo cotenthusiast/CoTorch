@@ -1,0 +1,2 @@
+{"metadata": {"kernel": "blocked", "kernel_options": {"block_size": 128}, "matrix_size": 1000, "iterations": 1, "seed": 42, "time_unit": "ms", "timestamp": "20261126_000128_989993", "cpu": {"core": 2, "model": "AMD Ryzen AI 7 350 w/ Radeon 860M", "governor": "performance", "boost": true}}}
+{"multiplication": 810.816764, "initialization": 0.000341, "allocation": 1.288596, "freq_before_mhz": 1981.164, "freq_after_mhz": 1979.517}

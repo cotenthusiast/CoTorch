@@ -1,0 +1,12 @@
+{"metadata": {"kernel": "blocked", "kernel_options": {"block_size": 64}, "matrix_size": 2048, "iterations": 11, "seed": 42, "time_unit": "ms", "timestamp": "20261125_235537_358888", "cpu": {"core": 2, "model": "AMD Ryzen AI 7 350 w/ Radeon 860M", "governor": "performance", "boost": true}}}
+{"multiplication": 7282.9205, "initialization": 0.000441, "allocation": 4.8381, "freq_before_mhz": 1976.245, "freq_after_mhz": 1977.112}
+{"multiplication": 7283.651661, "initialization": 0.000491, "allocation": 0.797525, "freq_before_mhz": 1976.77, "freq_after_mhz": 1977.538}
+{"multiplication": 7285.690033, "initialization": 0.000301, "allocation": 0.746058, "freq_before_mhz": 1979.132, "freq_after_mhz": 1977.667}
+{"multiplication": 7281.377638, "initialization": 0.000191, "allocation": 0.740488, "freq_before_mhz": 1976.463, "freq_after_mhz": 1975.974}
+{"multiplication": 7282.718652, "initialization": 0.000511, "allocation": 0.749225, "freq_before_mhz": 1976.812, "freq_after_mhz": 1978.197}
+{"multiplication": 7286.094411, "initialization": 0.000421, "allocation": 0.756648, "freq_before_mhz": 1976.749, "freq_after_mhz": 1977.971}
+{"multiplication": 7281.386485, "initialization": 0.000501, "allocation": 0.729157, "freq_before_mhz": 1976.702, "freq_after_mhz": 1976.302}
+{"multiplication": 7282.812557, "initialization": 0.000431, "allocation": 0.739486, "freq_before_mhz": 1976.279, "freq_after_mhz": 1976.005}
+{"multiplication": 7282.95213, "initialization": 0.000601, "allocation": 0.753833, "freq_before_mhz": 1977.93, "freq_after_mhz": 1975.639}
+{"multiplication": 7281.360486, "initialization": 0.000531, "allocation": 0.723837, "freq_before_mhz": 1974.83, "freq_after_mhz": 1978.458}
+{"multiplication": 7286.404812, "initialization": 0.00052, "allocation": 0.755025, "freq_before_mhz": 1975.574, "freq_after_mhz": 1974.514}

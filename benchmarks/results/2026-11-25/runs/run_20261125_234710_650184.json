@@ -1,0 +1,22 @@
+{"metadata": {"kernel": "ikj", "kernel_options": {}, "matrix_size": 1000, "iterations": 21, "seed": 42, "time_unit": "ms", "timestamp": "20261125_234710_650184", "cpu": {"core": 2, "model": "AMD Ryzen AI 7 350 w/ Radeon 860M", "governor": "performance", "boost": true}}}
+{"multiplication": 798.971731, "initialization": 0.00034, "allocation": 1.460458, "freq_before_mhz": 1975.761, "freq_after_mhz": 1976.406}
+{"multiplication": 802.511007, "initialization": 0.000331, "allocation": 0.235522, "freq_before_mhz": 1974.943, "freq_after_mhz": 1976.134}
+{"multiplication": 796.928431, "initialization": 0.000331, "allocation": 0.200596, "freq_before_mhz": 1977.119, "freq_after_mhz": 1976.076}
+{"multiplication": 801.08841, "initialization": 0.00034, "allocation": 0.20784, "freq_before_mhz": 1977.616, "freq_after_mhz": 1976.622}
+{"multiplication": 798.673252, "initialization": 0.00037, "allocation": 0.203281, "freq_before_mhz": 1976.392, "freq_after_mhz": 1977.584}
+{"multiplication": 800.155602, "initialization": 0.000311, "allocation": 0.208892, "freq_before_mhz": 1978.592, "freq_after_mhz": 1977.561}
+{"multiplication": 795.233393, "initialization": 0.000291, "allocation": 0.20768, "freq_before_mhz": 1978.108, "freq_after_mhz": 1976.513}
+{"multiplication": 796.078668, "initialization": 0.000361, "allocation": 0.202941, "freq_before_mhz": 1977.221, "freq_after_mhz": 1976.147}
+{"multiplication": 796.81038, "initialization": 0.00032, "allocation": 0.206547, "freq_before_mhz": 1977.829, "freq_after_mhz": 1975.78}
+{"multiplication": 795.488872, "initialization": 0.00033, "allocation": 0.201227, "freq_before_mhz": 1977.538, "freq_after_mhz": 1979.821}
+{"multiplication": 794.411782, "initialization": 0.000481, "allocation": 0.209773, "freq_before_mhz": 1976.518, "freq_after_mhz": 1975.618}
+{"multiplication": 795.524959, "initialization": 0.00022, "allocation": 0.207229, "freq_before_mhz": 1980.96, "freq_after_mhz": 1976.975}
+{"multiplication": 794.185338, "initialization": 0.000611, "allocation": 0.198432, "freq_before_mhz": 1976.098, "freq_after_mhz": 1977.177}
+{"multiplication": 795.425263, "initialization": 0.000171, "allocation": 0.205846, "freq_before_mhz": 1980.544, "freq_after_mhz": 1977.941}
+{"multiplication": 795.011377, "initialization": 0.000401, "allocation": 0.204504, "freq_before_mhz": 1976.473, "freq_after_mhz": 1977.749}
+{"multiplication": 793.65844, "initialization": 0.00033, "allocation": 0.202179, "freq_before_mhz": 1978.851, "freq_after_mhz": 1977.671}
+{"multiplication": 797.144837, "initialization": 0.00021, "allocation": 0.208411, "freq_before_mhz": 1977.822, "freq_after_mhz": 1976.593}
+{"multiplication": 797.376651, "initialization": 0.0002, "allocation": 0.210655, "freq_before_mhz": 1976.604, "freq_after_mhz": 1976.804}
+{"multiplication": 793.48776, "initialization": 0.00036, "allocation": 0.203843, "freq_before_mhz": 1976.801, "freq_after_mhz": 1977.348}
+{"multiplication": 801.166947, "initialization": 0.000291, "allocation": 0.212268, "freq_before_mhz": 1978.282, "freq_after_mhz": 1976.026}
+{"multiplication": 793.859998, "initialization": 0.00018, "allocation": 0.206458, "freq_before_mhz": 1976.775, "freq_after_mhz": 1976.962}
