@@ -71,13 +71,13 @@ int Tensor::numel(std::vector<int> dims) const {
 float Tensor::operator()(std::vector<int> idx) const {
   // TODO check if length of strides == length of idx
 
-  int pos = 0;
+  return (*memory_)[flat_index(idx) + offset_];
+}
 
-  for (std::size_t i = 0; i < std::size(idx); i++) {
-    pos += stride_[i] * idx[i];
-  }
+float &Tensor::operator()(std::vector<int> idx) {
+  // TODO check if length of strides == length of idx
 
-  return (*memory_)[pos + offset_];
+  return (*memory_)[flat_index(idx) + offset_];
 }
 
 // ---------- getters ----------
@@ -109,4 +109,14 @@ std::vector<int> Tensor::unravel(int pos) const {
   }
 
   return idx;
+}
+
+int Tensor::flat_index(std::vector<int> idx) const {
+  int pos = 0;
+
+  for (std::size_t i = 0; i < std::size(idx); i++) {
+    pos += stride_[i] * idx[i];
+  }
+
+  return pos;
 }
