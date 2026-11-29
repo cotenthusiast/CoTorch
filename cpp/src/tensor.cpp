@@ -81,7 +81,7 @@ bool Tensor::is_contiguous() const { return ideal_strides() == stride_; }
 
 int Tensor::numel() const { return numel(shape_); }
 
-int Tensor::numel(std::vector<int> dims) const {
+int Tensor::numel(std::vector<int> dims) {
   int size = 1;
   for (auto &dim : dims) {
     size *= dim;
@@ -121,7 +121,7 @@ int Tensor::ndim() const { return ndim_; }
 
 std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape_); }
 
-std::vector<int> Tensor::ideal_strides(std::vector<int> dims) const {
+std::vector<int> Tensor::ideal_strides(std::vector<int> dims) {
   std::vector<int> ideal_stride = std::vector<int>(std::size(dims));
   ideal_stride[std::size(dims) - 1] = 1;
   for (int i = std::size(dims) - 2; i >= 0; i--) {
