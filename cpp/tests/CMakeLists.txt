@@ -6,3 +6,7 @@ add_test(NAME toolchain_smoke COMMAND toolchain_smoke)
 add_executable(test_matmul test_matmul.cpp)
 target_link_libraries(test_matmul PRIVATE cotorch_matmul)
 add_test(NAME test_matmul COMMAND test_matmul)
+
+add_executable(test_tensor test_tensor.cpp)
+target_link_libraries(test_tensor PRIVATE cotorch_tensor)
+add_test(NAME test_tensor COMMAND test_tensor)
