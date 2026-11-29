@@ -8,6 +8,8 @@ public:
   Tensor(std::vector<int> dims);
 
   Tensor transpose(int dim1 = -1, int dim2 = -2);
+  Tensor contiguous();
+  bool is_contiguous() const;
   int numel() const;
   int numel(std::vector<int>) const;
   float operator()(std::vector<int>) const;

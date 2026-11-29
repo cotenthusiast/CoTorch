@@ -35,6 +35,19 @@ Tensor Tensor::transpose(int dim1, int dim2) {
   return tensor;
 }
 
+Tensor Tensor::contiguous() {
+  int new_size = numel();
+  std::vector<float> buf(new_size);
+  for (int i = 0; i < new_size; i++) {
+    buf[i] = (*this)(unravel(i));
+  }
+  auto storage = std::make_shared<std::vector<float>>(std::move(buf));
+  Tensor tensor = Tensor(storage, shape, ideal_strides(shape), ndim, 0);
+  return tensor;
+}
+
+bool Tensor::is_contiguous() const { return ideal_strides() == stride; }
+
 float Tensor::operator()(std::vector<int> idx) const {
   // TODO check if length of strides == length of idx
 
