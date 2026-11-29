@@ -35,6 +35,18 @@ Tensor Tensor::transpose(int dim1, int dim2) {
   return tensor;
 }
 
+float Tensor::operator()(std::vector<int> idx) const {
+  // TODO check if length of strides == length of idx
+
+  int pos = 0;
+
+  for (std::size_t i = 0; i < std::size(idx); i++) {
+    pos += stride[i] * idx[i];
+  }
+
+  return (*memory)[pos + offset];
+}
+
 std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape); }
 
 std::vector<int> Tensor::ideal_strides(std::vector<int> dims) const {
@@ -54,6 +66,17 @@ int Tensor::numel(std::vector<int> dims) const {
     size *= dim;
   }
   return size;
+}
+
+std::vector<int> Tensor::unravel(int pos) const {
+  std::vector<int> idx = std::vector<int>(std::size(stride));
+  std::vector<int> ideal = ideal_strides();
+  for (std::size_t i = 0; i < std::size(ideal); i++) {
+    idx[i] = pos / ideal[i];
+    pos %= ideal[i];
+  }
+
+  return idx;
 }
 
 /*

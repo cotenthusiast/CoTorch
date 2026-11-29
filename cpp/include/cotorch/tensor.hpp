@@ -10,6 +10,7 @@ public:
   Tensor transpose(int dim1 = -1, int dim2 = -2);
   int numel() const;
   int numel(std::vector<int>) const;
+  float operator()(std::vector<int>) const;
 
 private:
   std::shared_ptr<std::vector<float>> memory;
@@ -22,4 +23,5 @@ private:
          std::vector<int> stride, int ndim, int offset = 0);
   std::vector<int> ideal_strides() const;
   std::vector<int> ideal_strides(std::vector<int>) const;
+  std::vector<int> unravel(int pos) const;
 };
