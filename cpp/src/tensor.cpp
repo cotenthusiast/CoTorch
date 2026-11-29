@@ -14,6 +14,27 @@ Tensor::Tensor(std::vector<int> dims) {
   offset = 0;
 }
 
+Tensor::Tensor(std::shared_ptr<std::vector<float>> memory,
+               std::vector<int> shape, std::vector<int> stride, int ndim,
+               int offset)
+    : memory(memory), shape(shape), stride(stride), ndim(ndim), offset(offset) {
+}
+
+Tensor Tensor::transpose(int dim1, int dim2) {
+  if (dim1 < 0) {
+    dim1 = ndim + dim1;
+  }
+  if (dim2 < 0) {
+    dim2 = ndim + dim2;
+  }
+  std::vector<int> new_shape = shape;
+  std::vector<int> new_stride = stride;
+  std::swap(new_shape[dim1], new_shape[dim2]);
+  std::swap(new_stride[dim1], new_stride[dim2]);
+  Tensor tensor = Tensor(memory, new_shape, new_stride, ndim, offset);
+  return tensor;
+}
+
 std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape); }
 
 std::vector<int> Tensor::ideal_strides(std::vector<int> dims) const {
@@ -34,3 +55,25 @@ int Tensor::numel(std::vector<int> dims) const {
   }
   return size;
 }
+
+/*
+
+[1, 2, 3, 4, 5, 6]
+
+[1, 2, 3]
+[4, 5, 6]
+
+shape = [2, 3], stride = [3, 1]
+
+= .transpose()
+
+[1, 2, 3, 4, 5, 6]
+
+[1, 4]
+[2, 5]
+[3, 6]
+
+shape = [3, 2], stride = [1, 3]
+
+
+*/
