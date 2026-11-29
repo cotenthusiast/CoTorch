@@ -82,6 +82,11 @@ float Tensor::operator()(std::vector<int> idx) const {
 
 // ---------- getters ----------
 
+std::vector<int> Tensor::shape() const { return shape_; }
+std::vector<int> Tensor::stride() const { return stride_; }
+int Tensor::offset() const { return offset_; }
+int Tensor::ndim() const { return ndim_; }
+
 // ---------- helpers ----------
 
 std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape_); }

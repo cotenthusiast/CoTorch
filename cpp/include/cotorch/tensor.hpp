@@ -25,7 +25,7 @@ public:
 
   // ---------- getters ----------
   std::vector<int> shape() const;
-  std::vector<int> strides() const;
+  std::vector<int> stride() const;
   int offset() const;
   int ndim() const;
 
