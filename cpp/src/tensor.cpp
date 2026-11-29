@@ -22,6 +22,29 @@ Tensor::Tensor(std::shared_ptr<std::vector<float>> memory,
     : memory_(memory), shape_(shape), stride_(stride), ndim_(ndim),
       offset_(offset) {}
 
+// ---------- factories ----------
+
+Tensor Tensor::zeros(std::vector<int> shape) { return Tensor(shape); };
+Tensor Tensor::ones(std::vector<int> shape) { return full(shape, 1); };
+Tensor Tensor::full(std::vector<int> shape, float value) {
+  Tensor T = Tensor(shape);
+  T.fill(value);
+  return T;
+};
+Tensor Tensor::arange(int n) {
+  Tensor T = Tensor({1, n});
+  for (int i = 0; i < n; i++) {
+    T({i}) = static_cast<float>(i);
+  }
+  return T;
+}
+// add arange override for more specific requirements like start/end etc
+Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
+  auto storage = std::make_shared<std::vector<float>>(std::move(values));
+  Tensor T = Tensor(storage, shape, ideal_strides(shape), std::size(shape));
+  return T;
+};
+
 // ---------- views ----------
 
 Tensor Tensor::transpose(int dim1, int dim2) const {
@@ -80,6 +103,13 @@ float &Tensor::operator()(std::vector<int> idx) {
   return (*memory_)[flat_index(idx) + offset_];
 }
 
+Tensor &Tensor::fill(float value) {
+  int size = numel();
+  for (int i = 0; i < size; i++) {
+    (*this)(unravel(i)) = value;
+  }
+  return *this;
+}
 // ---------- getters ----------
 
 std::vector<int> Tensor::shape() const { return shape_; }

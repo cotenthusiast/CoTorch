@@ -8,6 +8,13 @@ public:
   // ---------- construction ----------
   Tensor(std::vector<int> dims);
 
+  // ---------- factories ----------
+  static Tensor zeros(std::vector<int> shape);
+  static Tensor ones(std::vector<int> shape);
+  static Tensor full(std::vector<int> shape, float value);
+  static Tensor arange(int n);
+  static Tensor from_data(std::vector<float> values, std::vector<int> shape);
+
   // ---------- views ----------
   Tensor transpose(int dim1 = -1, int dim2 = -2) const;
 
@@ -17,11 +24,12 @@ public:
 
   // ---------- size ----------
   int numel() const;
-  int numel(std::vector<int> dims) const;
+  static int numel(std::vector<int> dims);
 
   // ---------- element access ----------
   float operator()(std::vector<int> idx) const; // read
   float &operator()(std::vector<int> idx);      // write
+  Tensor &fill(float value);
 
   // ---------- getters ----------
   std::vector<int> shape() const;
@@ -43,7 +51,7 @@ private:
 
   // ---------- helpers ----------
   std::vector<int> ideal_strides() const;
-  std::vector<int> ideal_strides(std::vector<int> dims) const;
+  static std::vector<int> ideal_strides(std::vector<int> dims);
   std::vector<int> unravel(int pos) const;
   int flat_index(std::vector<int> idx) const;
 };
