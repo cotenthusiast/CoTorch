@@ -6,7 +6,6 @@
 #include <vector>
 
 // ---------- construction ----------
-
 Tensor::Tensor(std::vector<int> dims) {
   int size = numel(dims);
   memory_ = std::make_shared<std::vector<float>>(size);
@@ -17,11 +16,9 @@ Tensor::Tensor(std::vector<int> dims) {
 
 Tensor::Tensor(std::shared_ptr<std::vector<float>> memory,
                std::vector<int> shape, std::vector<int> stride, int offset)
-    : memory_(memory), shape_(shape), stride_(stride),
-      offset_(offset) {}
+    : memory_(memory), shape_(shape), stride_(stride), offset_(offset) {}
 
 // ---------- factories ----------
-
 Tensor Tensor::zeros(std::vector<int> shape) { return Tensor(shape); };
 Tensor Tensor::ones(std::vector<int> shape) { return full(shape, 1); };
 Tensor Tensor::full(std::vector<int> shape, float value) {
@@ -30,21 +27,20 @@ Tensor Tensor::full(std::vector<int> shape, float value) {
   return T;
 };
 Tensor Tensor::arange(int n) {
-  Tensor T = Tensor({1, n});
+  Tensor T = Tensor({n});
   for (int i = 0; i < n; i++) {
     T({i}) = static_cast<float>(i);
   }
   return T;
 }
-// add arange override for more specific requirements like start/end etc
+// TODO add arange override for more specific requirements like start/end etc
 Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
   auto storage = std::make_shared<std::vector<float>>(std::move(values));
-  Tensor T = Tensor(storage, shape, ideal_strides(shape), std::size(shape));
+  Tensor T = Tensor(storage, shape, ideal_strides(shape));
   return T;
 };
 
 // ---------- views ----------
-
 Tensor Tensor::transpose(int dim1, int dim2) const {
   if (dim1 < 0) {
     dim1 = ndim() + dim1;
@@ -61,7 +57,6 @@ Tensor Tensor::transpose(int dim1, int dim2) const {
 }
 
 // ---------- layout ----------
-
 Tensor Tensor::contiguous() const {
   int new_size = numel();
   std::vector<float> buf(new_size);
@@ -76,7 +71,6 @@ Tensor Tensor::contiguous() const {
 bool Tensor::is_contiguous() const { return ideal_strides() == stride_; }
 
 // ---------- size ----------
-
 int Tensor::numel() const { return numel(shape_); }
 
 int Tensor::numel(std::vector<int> dims) {
@@ -88,7 +82,6 @@ int Tensor::numel(std::vector<int> dims) {
 }
 
 // ---------- element access ----------
-
 float Tensor::operator()(std::vector<int> idx) const {
   // TODO check if length of strides == length of idx
 
@@ -108,15 +101,14 @@ Tensor &Tensor::fill(float value) {
   }
   return *this;
 }
-// ---------- getters ----------
 
+// ---------- getters ----------
 std::vector<int> Tensor::shape() const { return shape_; }
 std::vector<int> Tensor::stride() const { return stride_; }
 int Tensor::offset() const { return offset_; }
 int Tensor::ndim() const { return static_cast<int>(shape_.size()); }
 
 // ---------- helpers ----------
-
 std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape_); }
 
 std::vector<int> Tensor::ideal_strides(std::vector<int> dims) {
