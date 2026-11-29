@@ -42,12 +42,11 @@ private:
   std::shared_ptr<std::vector<float>> memory_;
   std::vector<int> shape_;
   std::vector<int> stride_;
-  int ndim_;
   int offset_;
 
   // ---------- view constructor ----------
   Tensor(std::shared_ptr<std::vector<float>> memory, std::vector<int> shape,
-         std::vector<int> stride, int ndim, int offset = 0);
+         std::vector<int> stride, int offset = 0);
 
   // ---------- helpers ----------
   std::vector<int> ideal_strides() const;

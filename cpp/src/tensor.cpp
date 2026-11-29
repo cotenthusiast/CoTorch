@@ -12,14 +12,12 @@ Tensor::Tensor(std::vector<int> dims) {
   memory_ = std::make_shared<std::vector<float>>(size);
   shape_ = dims;
   stride_ = ideal_strides(dims);
-  ndim_ = std::size(dims);
   offset_ = 0;
 }
 
 Tensor::Tensor(std::shared_ptr<std::vector<float>> memory,
-               std::vector<int> shape, std::vector<int> stride, int ndim,
-               int offset)
-    : memory_(memory), shape_(shape), stride_(stride), ndim_(ndim),
+               std::vector<int> shape, std::vector<int> stride, int offset)
+    : memory_(memory), shape_(shape), stride_(stride),
       offset_(offset) {}
 
 // ---------- factories ----------
@@ -49,16 +47,16 @@ Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
 
 Tensor Tensor::transpose(int dim1, int dim2) const {
   if (dim1 < 0) {
-    dim1 = ndim_ + dim1;
+    dim1 = ndim() + dim1;
   }
   if (dim2 < 0) {
-    dim2 = ndim_ + dim2;
+    dim2 = ndim() + dim2;
   }
   std::vector<int> new_shape = shape_;
   std::vector<int> new_stride = stride_;
   std::swap(new_shape[dim1], new_shape[dim2]);
   std::swap(new_stride[dim1], new_stride[dim2]);
-  Tensor tensor = Tensor(memory_, new_shape, new_stride, ndim_, offset_);
+  Tensor tensor = Tensor(memory_, new_shape, new_stride, offset_);
   return tensor;
 }
 
@@ -71,7 +69,7 @@ Tensor Tensor::contiguous() const {
     buf[i] = (*this)(unravel(i));
   }
   auto storage = std::make_shared<std::vector<float>>(std::move(buf));
-  Tensor tensor = Tensor(storage, shape_, ideal_strides(shape_), ndim_, 0);
+  Tensor tensor = Tensor(storage, shape_, ideal_strides(shape_), 0);
   return tensor;
 }
 
@@ -115,7 +113,7 @@ Tensor &Tensor::fill(float value) {
 std::vector<int> Tensor::shape() const { return shape_; }
 std::vector<int> Tensor::stride() const { return stride_; }
 int Tensor::offset() const { return offset_; }
-int Tensor::ndim() const { return ndim_; }
+int Tensor::ndim() const { return static_cast<int>(shape_.size()); }
 
 // ---------- helpers ----------
 
