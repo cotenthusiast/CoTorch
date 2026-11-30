@@ -1,7 +1,9 @@
 #include "cotorch/tensor.hpp"
 
 #include <cstddef>
+#include <iostream>
 #include <memory>
+#include <ostream>
 #include <utility>
 #include <vector>
 
@@ -19,13 +21,13 @@ Tensor::Tensor(std::shared_ptr<std::vector<float>> memory,
     : memory_(memory), shape_(shape), stride_(stride), offset_(offset) {}
 
 // ---------- factories ----------
-Tensor Tensor::zeros(std::vector<int> shape) { return Tensor(shape); };
-Tensor Tensor::ones(std::vector<int> shape) { return full(shape, 1); };
+Tensor Tensor::zeros(std::vector<int> shape) { return Tensor(shape); }
+Tensor Tensor::ones(std::vector<int> shape) { return full(shape, 1); }
 Tensor Tensor::full(std::vector<int> shape, float value) {
   Tensor T = Tensor(shape);
   T.fill(value);
   return T;
-};
+}
 Tensor Tensor::arange(int n) {
   Tensor T = Tensor({n});
   for (int i = 0; i < n; i++) {
@@ -38,7 +40,7 @@ Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
   auto storage = std::make_shared<std::vector<float>>(std::move(values));
   Tensor T = Tensor(storage, shape, ideal_strides(shape));
   return T;
-};
+}
 
 // ---------- views ----------
 Tensor Tensor::transpose(int dim1, int dim2) const {
@@ -108,6 +110,14 @@ std::vector<int> Tensor::stride() const { return stride_; }
 int Tensor::offset() const { return offset_; }
 int Tensor::ndim() const { return static_cast<int>(shape_.size()); }
 
+// ---------- display ----------
+std::ostream &operator<<(std::ostream &os, const Tensor &t) {
+  std::vector<int> idx = {};
+  t.print_recursive(os, idx);
+  return os;
+}
+void Tensor::print() const { std::cout << *this << '\n'; }
+
 // ---------- helpers ----------
 std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape_); }
 
@@ -139,4 +149,21 @@ int Tensor::flat_index(std::vector<int> idx) const {
   }
 
   return pos;
+}
+
+void Tensor::print_recursive(std::ostream &os, std::vector<int> &idx) const {
+  if (static_cast<int>(std::size(idx)) == ndim()) {
+    os << (*this)(idx);
+    return;
+  }
+  os << "[";
+  for (int i = 0; i < shape_[std::size(idx)]; i++) {
+    if (i > 0) {
+      os << ", ";
+    }
+    idx.push_back(i);
+    print_recursive(os, idx);
+    idx.pop_back();
+  }
+  os << "]";
 }

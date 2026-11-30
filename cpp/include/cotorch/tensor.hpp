@@ -1,6 +1,8 @@
 #pragma once
 
+#include <iostream>
 #include <memory>
+#include <ostream>
 #include <vector>
 
 class Tensor {
@@ -27,7 +29,7 @@ public:
   static int numel(std::vector<int> dims);
 
   // ---------- element access ----------
-  float operator()(std::vector<int> idx) const; // read
+  float operator()(std::vector<int> idx) const; // rea2d
   float &operator()(std::vector<int> idx);      // write
   Tensor &fill(float value);
 
@@ -36,6 +38,10 @@ public:
   std::vector<int> stride() const;
   int offset() const;
   int ndim() const;
+
+  // ---------- display ----------
+  friend std::ostream &operator<<(std::ostream &os, const Tensor &t);
+  void print() const;
 
 private:
   // ---------- data ----------
@@ -53,4 +59,5 @@ private:
   static std::vector<int> ideal_strides(std::vector<int> dims);
   std::vector<int> unravel(int pos) const;
   int flat_index(std::vector<int> idx) const;
+  void print_recursive(std::ostream &os, std::vector<int> &idx) const;
 };
