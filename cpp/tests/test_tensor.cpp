@@ -220,6 +220,81 @@ static bool test_fill() {
   return true;
 }
 
+/*
+7. Random factories
+
+same seed gives identical values (rand and randn)
+different seeds give different values (rand and randn)
+rand({.}, 2, 5): every value in [2, 5)
+randn on 10,000 elements: mean within 0.1 of 0
+*/
+static bool same_values(const Tensor &a, const Tensor &b, int rows, int cols) {
+  for (int i = 0; i < rows; i++) {
+    for (int j = 0; j < cols; j++) {
+      if (a({i, j}) != b({i, j})) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static bool test_random_same_seed() {
+  Tensor::manual_seed(0);
+  Tensor r1 = Tensor::rand({2, 3});
+  Tensor::manual_seed(0);
+  Tensor r2 = Tensor::rand({2, 3});
+  if (!same_values(r1, r2, 2, 3)) {
+    return false;
+  }
+  Tensor::manual_seed(0);
+  Tensor n1 = Tensor::randn({2, 3});
+  Tensor::manual_seed(0);
+  Tensor n2 = Tensor::randn({2, 3});
+  return same_values(n1, n2, 2, 3);
+}
+
+static bool test_random_different_seed() {
+  Tensor::manual_seed(0);
+  Tensor r1 = Tensor::rand({2, 3});
+  Tensor::manual_seed(1);
+  Tensor r2 = Tensor::rand({2, 3});
+  if (same_values(r1, r2, 2, 3)) {
+    return false;
+  }
+  Tensor::manual_seed(0);
+  Tensor n1 = Tensor::randn({2, 3});
+  Tensor::manual_seed(1);
+  Tensor n2 = Tensor::randn({2, 3});
+  return !same_values(n1, n2, 2, 3);
+}
+
+static bool test_rand_range() {
+  Tensor::manual_seed(0);
+  Tensor t = Tensor::rand({100, 100}, 2.0f, 5.0f);
+  for (int i = 0; i < 100; i++) {
+    for (int j = 0; j < 100; j++) {
+      float v = t({i, j});
+      if (v < 2.0f || v >= 5.0f) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static bool test_randn_mean() {
+  Tensor::manual_seed(0);
+  Tensor t = Tensor::randn({100, 100});
+  double sum = 0.0;
+  for (int i = 0; i < 100; i++) {
+    for (int j = 0; j < 100; j++) {
+      sum += t({i, j});
+    }
+  }
+  return std::fabs(sum / 10000.0) <= 0.1;
+}
+
 // main
 int main() {
   // Run the individual tests
@@ -234,6 +309,10 @@ int main() {
       {"test_transposition", test_transposition},
       {"test_contiguous", test_contiguous},
       {"test_fill", test_fill},
+      {"test_random_same_seed", test_random_same_seed},
+      {"test_random_different_seed", test_random_different_seed},
+      {"test_rand_range", test_rand_range},
+      {"test_randn_mean", test_randn_mean},
   };
   int failures = 0;
   for (const Test &test : tests) {

@@ -42,6 +42,35 @@ Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
   return T;
 }
 
+// ---------- random factories ----------
+// One shared generator for the whole library. The anonymous namespace
+// means it's only visible inside this file.
+namespace {
+std::mt19937
+    gen(42); // fixed default seed, like PyTorch: reproducible out of the box
+}
+
+// ---------- random factories ----------
+void Tensor::manual_seed(unsigned int seed) { gen.seed(seed); }
+
+Tensor Tensor::rand(std::vector<int> shape, float low, float high) {
+  Tensor T = Tensor(shape);
+  std::uniform_real_distribution<float> dist(low, high); // [low, high)
+  for (float &x : *T.memory_) {
+    x = dist(gen);
+  }
+  return T;
+}
+
+Tensor Tensor::randn(std::vector<int> shape, float mean, float stddev) {
+  Tensor T = Tensor(shape);
+  std::normal_distribution<float> dist(mean, stddev);
+  for (float &x : *T.memory_) {
+    x = dist(gen);
+  }
+  return T;
+}
+
 // ---------- views ----------
 Tensor Tensor::transpose(int dim1, int dim2) const {
   if (dim1 < 0) {

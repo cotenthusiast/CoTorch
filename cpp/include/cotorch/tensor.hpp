@@ -3,6 +3,7 @@
 #include <iostream>
 #include <memory>
 #include <ostream>
+#include <random>
 #include <vector>
 
 class Tensor {
@@ -16,6 +17,13 @@ public:
   static Tensor full(std::vector<int> shape, float value);
   static Tensor arange(int n);
   static Tensor from_data(std::vector<float> values, std::vector<int> shape);
+
+  // ---------- random factories ----------
+  static void manual_seed(unsigned int seed);
+  static Tensor rand(std::vector<int> shape, float low = 0.0f,
+                     float high = 1.0f);
+  static Tensor randn(std::vector<int> shape, float mean = 0.0f,
+                      float stddev = 1.0f);
 
   // ---------- views ----------
   Tensor transpose(int dim1 = -1, int dim2 = -2) const;
