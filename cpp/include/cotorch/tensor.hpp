@@ -4,6 +4,9 @@
 #include <memory>
 #include <ostream>
 #include <random>
+#include <set>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 class Tensor {
@@ -27,6 +30,17 @@ public:
 
   // ---------- views ----------
   Tensor transpose(int dim1 = -1, int dim2 = -2) const;
+  Tensor unsqueeze(int dim) const;
+  Tensor squeeze(int dim) const;
+  Tensor squeeze() const; // removes all size-1 dims
+  Tensor narrow(int dim, int start, int length) const;
+  Tensor select(int dim, int index) const;
+  Tensor permute(std::vector<int> dims) const;
+  Tensor
+  view(std::vector<int> new_shape) const; // contiguous only, throws otherwise
+  Tensor reshape(
+      std::vector<int> new_shape) const; // copies via contiguous() if needed
+  Tensor flatten() const;
 
   // ---------- layout ----------
   Tensor contiguous() const;
@@ -37,7 +51,7 @@ public:
   static int numel(std::vector<int> dims);
 
   // ---------- element access ----------
-  float operator()(std::vector<int> idx) const; // rea2d
+  float operator()(std::vector<int> idx) const; // read
   float &operator()(std::vector<int> idx);      // write
   Tensor &fill(float value);
 
@@ -67,5 +81,6 @@ private:
   static std::vector<int> ideal_strides(std::vector<int> dims);
   std::vector<int> unravel(int pos) const;
   int flat_index(std::vector<int> idx) const;
+  int normalize_dim(int dim, int range) const;
   void print_recursive(std::ostream &os, std::vector<int> &idx) const;
 };
