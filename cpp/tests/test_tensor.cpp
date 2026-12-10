@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <exception>
 #include <iterator>
 #include <stdexcept>
 #include <vector>
@@ -11,19 +12,30 @@
 
 // 0. Helpers
 
-// TODO check value is hard coded to shape = {2, 3}
 static bool check_value(Tensor t, float value) {
-  for (int i = 0; i < 2; i++) {
-    for (int j = 0; j < 3; j++) {
-      if (t({i, j}) != value) {
-        return false;
-      }
+  Tensor flattened = t.flatten();
+  for (int i = 0; i < flattened.numel(); i++) {
+    if (flattened({i}) != value) {
+      return false;
     }
   }
   return true;
 }
 
 static bool check_zeros(Tensor t) { return check_value(t, 0); }
+
+static bool check_values(Tensor t, std::vector<float> expected) {
+  Tensor flattened = t.flatten();
+  if (flattened.numel() != static_cast<int>(expected.size())) {
+    return false;
+  }
+  for (int i = 0; i < flattened.numel(); i++) {
+    if (flattened({i}) != expected[i]) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /*
 1. Construction (a {2, 3} tensor)
@@ -77,8 +89,6 @@ static bool test_factories() {
   Tensor full = Tensor::full(shape, 2.5f);
   Tensor arange = Tensor::arange(5);
   Tensor from_data = Tensor::from_data({1, 2, 3, 4, 5, 6}, shape);
-  // TODO add exception handling for mismatch between shpae annnd data supplied,
-  // and test for it here
 
   if (!(check_zeros(zeros))) {
     return false;
@@ -104,6 +114,16 @@ static bool test_factories() {
       }
     }
   }
+
+  // from_data with 5 values for shape {2, 3} throws
+  try {
+    Tensor::from_data({1, 2, 3, 4, 5}, shape);
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
   return true;
 }
 
@@ -220,6 +240,9 @@ static bool test_fill() {
   return true;
 }
 
+// ======== random factories
+// ===========================================================
+
 /*
 7. Random factories
 
@@ -295,6 +318,366 @@ static bool test_randn_mean() {
   return std::fabs(sum / 10000.0) <= 0.1;
 }
 
+// ======== views
+// ======================================================================
+
+/*
+8. unsqueeze / squeeze
+
+{2, 3} unsqueeze(0): shape {1, 2, 3}
+{2, 3} unsqueeze(-1): shape {2, 3, 1}  (negative dim, end position)
+{1, 2, 3} squeeze(0): shape {2, 3}, strides {3, 1}
+{2, 3} squeeze(0): unchanged (dim isn't size 1)
+{1, 2, 1, 3} squeeze(): shape {2, 3}
+unsqueeze(5) on a 2-D tensor throws
+*/
+
+static bool test_squeeze_unsqueeze() {
+  std::vector<int> shape = {2, 3};
+  std::vector<int> expected_strides = {3, 1};
+  std::vector<int> unsqueeze_shape_positive_dim = {1, 2, 3};
+  std::vector<int> unsqueeze_shape_negative_dim = {2, 3, 1};
+
+  // {2, 3} unsqueeze(0): shape {1, 2, 3}
+  Tensor t = Tensor::ones(shape);
+  Tensor added_front = t.unsqueeze(0);
+  if (added_front.shape() != unsqueeze_shape_positive_dim) {
+    return false;
+  }
+
+  // {2, 3} unsqueeze(-1): shape {2, 3, 1}  (negative dim, end position)
+  Tensor added_end = t.unsqueeze(-1);
+  if (added_end.shape() != unsqueeze_shape_negative_dim) {
+    return false;
+  }
+
+  // {1, 2, 3} squeeze(0): shape {2, 3}, strides {3, 1}
+  Tensor removed_front = added_front.squeeze(0);
+  if (removed_front.shape() != shape ||
+      removed_front.stride() != expected_strides) {
+    return false;
+  }
+
+  // {2, 3} squeeze(0): unchanged (dim isn't size 1)
+  Tensor unchanged = t.squeeze(0);
+  if (unchanged.shape() != shape) {
+    return false;
+  }
+
+  // {1, 2, 1, 3} squeeze(): shape {2, 3}
+  std::vector<int> shape2 = {1, 2, 1, 3};
+  Tensor t2 = Tensor::ones(shape2);
+  Tensor all_removed = t2.squeeze();
+  if (all_removed.shape() != shape) {
+    return false;
+  }
+
+  // unsqueeze(5) on a 2-D tensor throws
+  try {
+    t.unsqueeze(5);
+    return false;
+  } catch (const std::out_of_range &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  return true;
+}
+
+/*
+9. narrow
+
+from_data(0..11, {3, 4}) narrow(0, 1, 2): shape {2, 4}, offset 4, values 4..11
+narrow(1, 1, 2): shape {3, 2}, values {1,2},{5,6},{9,10}
+narrow(0, 2, 3) throws (start + length > size)
+shared memory: write through the narrowed tensor, see it in the original
+*/
+
+static bool test_narrow() {
+  std::vector<float> base_values = {0.0, 1.0, 2.0, 3.0, 4.0,  5.0,
+                                    6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
+  std::vector<int> base_shape = {3, 4};
+  Tensor base_tensor = Tensor::from_data(base_values, base_shape);
+
+  // narrow(0, 1, 2): shape {2, 4}, offset 4, values 4..11
+
+  std::vector<float> expected_values_1 = {4, 5, 6, 7, 8, 9, 10, 11};
+  std::vector<int> expected_shape_1 = {2, 4};
+
+  Tensor n1 = base_tensor.narrow(0, 1, 2);
+
+  if (!(n1.shape() == expected_shape_1 && check_values(n1, expected_values_1) &&
+        n1.offset() == 4)) {
+    return false;
+  }
+
+  // narrow(1, 1, 2): shape {3, 2}, values {1,2},{5,6},{9,10}
+
+  std::vector<float> expected_values_2 = {1, 2, 5, 6, 9, 10};
+  std::vector<int> expected_shape_2 = {3, 2};
+
+  Tensor n2 = base_tensor.narrow(1, 1, 2);
+
+  if (!(n2.shape() == expected_shape_2 &&
+        check_values(n2, expected_values_2))) {
+    return false;
+  }
+
+  // narrow(0, 2, 3) throws (start + length > size)
+
+  try {
+    base_tensor.narrow(0, 2, 3);
+    return false;
+  } catch (const std::out_of_range &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  // shared memory: write through the narrowed tensor, see it in the original
+
+  n1({0, 0}) = 99;
+  if (base_tensor({1, 0}) != 99) {
+    return false;
+  }
+
+  return true;
+}
+
+/*
+10. select
+
+from_data(0..11, {3, 4}) select(0, 1): shape {4}, values 4, 5, 6, 7
+select(1, 2): shape {3}, strides {4}, values 2, 6, 10
+select(0, -1): last row, 8..11
+select(0, 3) throws
+select on a 1-D tensor gives a 0-D tensor (ndim 0, numel 1, readable with {})
+*/
+
+static bool test_select() {
+
+  std::vector<float> base_values = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  std::vector<int> base_shape = {3, 4};
+
+  Tensor base_tensor = Tensor::from_data(base_values, base_shape);
+
+  // select(0, 1): shape {4}, values 4, 5, 6, 7
+
+  Tensor s1 = base_tensor.select(0, 1);
+
+  std::vector<float> expected_values_1 = {4, 5, 6, 7};
+  std::vector<int> expected_shape_1 = {4};
+
+  if (!(check_values(s1, expected_values_1) &&
+        s1.shape() == expected_shape_1)) {
+    return false;
+  }
+
+  // select(1, 2): shape {3}, strides {4}, values 2, 6, 10
+
+  Tensor s2 = base_tensor.select(1, 2);
+
+  std::vector<float> expected_values_2 = {2, 6, 10};
+  std::vector<int> expected_shape_2 = {3};
+  std::vector<int> expected_strides_2 = {4};
+
+  if (!(check_values(s2, expected_values_2) && s2.shape() == expected_shape_2 &&
+        s2.stride() == expected_strides_2)) {
+    return false;
+  }
+
+  // select(0, -1): last row, 8..11
+
+  Tensor s3 = base_tensor.select(0, -1);
+
+  std::vector<float> expected_values_3 = {8, 9, 10, 11};
+
+  if (!check_values(s3, expected_values_3)) {
+    return false;
+  }
+
+  // select(0, 3) throws
+
+  try {
+    base_tensor.select(0, 3);
+    return false;
+  } catch (const std::out_of_range &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  // select on a 1-D tensor gives a 0-D tensor (ndim 0, numel 1, readable with
+  // {})
+
+  Tensor t = Tensor::arange(5);
+  Tensor s5 = t.select(0, 1);
+
+  if (!(s5.ndim() == 0 && s5.numel() == 1 && s5({}) == 1)) {
+    return false;
+  }
+
+  return true;
+}
+
+/*
+11. permute
+
+{2, 3, 4} permute({2, 0, 1}): shape {4, 2, 3}, strides {1, 12, 4}
+permute({-1, 0, 1}) gives the same as {2, 0, 1}
+permute({0, 1}) on 3-D throws (wrong length)
+permute({0, 0, 1}) throws (repeat)
+*/
+
+static bool test_permute() {
+
+  Tensor base_tensor = Tensor::zeros({2, 3, 4});
+
+  // {2, 3, 4} permute({2, 0, 1}): shape {4, 2, 3}, strides {1, 12, 4}
+
+  Tensor p1 = base_tensor.permute({2, 0, 1});
+
+  std::vector<int> expected_shape_1 = {4, 2, 3};
+  std::vector<int> expected_strides_1 = {1, 12, 4};
+
+  if (!(p1.shape() == expected_shape_1 && p1.stride() == expected_strides_1)) {
+    return false;
+  }
+
+  // permute({-1, 0, 1}) gives the same as {2, 0, 1}
+
+  Tensor p2 = base_tensor.permute({-1, 0, 1});
+
+  if (!(p2.shape() == expected_shape_1 && p2.stride() == expected_strides_1)) {
+    return false;
+  }
+
+  // permute({0, 1}) on 3-D throws (wrong length)
+
+  try {
+    base_tensor.permute({0, 1});
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  // permute({0, 0, 1}) throws (repeat)
+
+  try {
+    base_tensor.permute({0, 0, 1});
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  return true;
+}
+
+/*
+12. view / reshape / flatten
+
+{2, 3} view({3, 2}): strides {2, 1}, values in the same memory order
+view({5}) on 6 elements throws
+transposed tensor: view throws
+from_data({1..6}, {2, 3}) transpose then reshape({6}): reads 1, 4, 2, 5, 3, 6
+contiguous tensor: reshape shares memory (write through it, see it in the
+original) flatten on {2, 3}: shape {6}
+*/
+
+static bool test_view() {
+
+  Tensor base_tensor = Tensor::from_data({1, 2, 3, 4, 5, 6}, {2, 3});
+
+  // {2, 3} view({3, 2}): strides {2, 1}, values in the same memory order
+
+  Tensor viewed = base_tensor.view({3, 2});
+
+  std::vector<int> expected_shape = {3, 2};
+  std::vector<int> expected_strides = {2, 1};
+  std::vector<float> expected_values = {1, 2, 3, 4, 5, 6};
+
+  if (!(viewed.shape() == expected_shape &&
+        viewed.stride() == expected_strides &&
+        check_values(viewed, expected_values))) {
+    return false;
+  }
+
+  // view({5}) on 6 elements throws
+
+  try {
+    base_tensor.view({5});
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  // transposed tensor: view throws
+
+  try {
+    base_tensor.transpose().view({3, 2});
+    return false;
+  } catch (const std::runtime_error &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  return true;
+}
+
+static bool test_reshape() {
+
+  Tensor base_tensor = Tensor::from_data({1, 2, 3, 4, 5, 6}, {2, 3});
+
+  // transpose then reshape({6}): reads 1, 4, 2, 5, 3, 6
+
+  Tensor reshaped = base_tensor.transpose().reshape({6});
+
+  std::vector<float> expected_values = {1, 4, 2, 5, 3, 6};
+
+  if (!check_values(reshaped, expected_values)) {
+    return false;
+  }
+
+  // non-contiguous input: reshape copies, so writes don't reach the original
+
+  reshaped({0}) = 42;
+  if (base_tensor({0, 0}) == 42) {
+    return false;
+  }
+
+  // contiguous tensor: reshape shares memory (write through it, see it in the
+  // original)
+
+  Tensor shared = base_tensor.reshape({3, 2});
+  shared({2, 1}) = 99;
+
+  if (base_tensor({1, 2}) != 99) {
+    return false;
+  }
+
+  return true;
+}
+
+static bool test_flatten() {
+
+  Tensor base_tensor = Tensor::from_data({1, 2, 3, 4, 5, 6}, {2, 3});
+
+  // flatten on {2, 3}: shape {6}
+
+  Tensor flattened = base_tensor.flatten();
+
+  std::vector<int> expected_shape = {6};
+  std::vector<float> expected_values = {1, 2, 3, 4, 5, 6};
+
+  if (!(flattened.shape() == expected_shape &&
+        check_values(flattened, expected_values))) {
+    return false;
+  }
+
+  return true;
+}
+
 // main
 int main() {
   // Run the individual tests
@@ -302,6 +685,7 @@ int main() {
     const char *name;
     bool (*run)();
   };
+
   const Test tests[] = {
       {"test_construction", test_construction},
       {"test_factories", test_factories},
@@ -313,7 +697,14 @@ int main() {
       {"test_random_different_seed", test_random_different_seed},
       {"test_rand_range", test_rand_range},
       {"test_randn_mean", test_randn_mean},
-  };
+      {"test_squeeze_unsqueeze", test_squeeze_unsqueeze},
+      {"test_narrow", test_narrow},
+      {"test_select", test_select},
+      {"test_permute", test_permute},
+      {"test_view", test_view},
+      {"test_reshape", test_reshape},
+      {"test_flatten", test_flatten}};
+
   int failures = 0;
   for (const Test &test : tests) {
     bool passed = false;

@@ -83,4 +83,5 @@ private:
   int flat_index(std::vector<int> idx) const;
   int normalize_dim(int dim, int range) const;
   void print_recursive(std::ostream &os, std::vector<int> &idx) const;
+  void check_index(const std::vector<int> &idx) const;
 };

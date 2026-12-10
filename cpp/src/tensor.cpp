@@ -38,6 +38,12 @@ Tensor Tensor::arange(int n) {
 }
 // TODO add arange override for more specific requirements like start/end etc
 Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
+  if (static_cast<int>(std::size(values)) != Tensor::numel(shape)) {
+    throw std::invalid_argument(
+        "from_data: got " + std::to_string(std::size(values)) +
+        " values for shape with " + std::to_string(Tensor::numel(shape)) +
+        " elements");
+  }
   auto storage = std::make_shared<std::vector<float>>(std::move(values));
   Tensor T = Tensor(storage, shape, ideal_strides(shape));
   return T;
@@ -219,14 +225,12 @@ int Tensor::numel(std::vector<int> dims) {
 
 // ---------- element access ----------
 float Tensor::operator()(std::vector<int> idx) const {
-  // TODO check if length of strides == length of idx
-
+  check_index(idx);
   return (*memory_)[flat_index(idx) + offset_];
 }
 
 float &Tensor::operator()(std::vector<int> idx) {
-  // TODO check if length of strides == length of idx
-
+  check_index(idx);
   return (*memory_)[flat_index(idx) + offset_];
 }
 
@@ -315,4 +319,18 @@ void Tensor::print_recursive(std::ostream &os, std::vector<int> &idx) const {
     idx.pop_back();
   }
   os << "]";
+}
+
+void Tensor::check_index(const std::vector<int> &idx) const {
+  if (static_cast<int>(idx.size()) != ndim()) {
+    throw std::invalid_argument("index: expected " + std::to_string(ndim()) +
+                                " indices, got " + std::to_string(idx.size()));
+  }
+  for (int k = 0; k < ndim(); k++) {
+    if (idx[k] < 0 || idx[k] >= shape_[k]) {
+      throw std::out_of_range("index: " + std::to_string(idx[k]) +
+                              " is out of range for dim " + std::to_string(k) +
+                              " with size " + std::to_string(shape_[k]));
+    }
+  }
 }
