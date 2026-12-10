@@ -1,0 +1,336 @@
+#include "cotorch/tensor.hpp"
+
+#include <cstddef>
+#include <iostream>
+#include <memory>
+#include <ostream>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+// ---------- construction ----------
+Tensor::Tensor(std::vector<int> dims) {
+  int size = numel(dims);
+  memory_ = std::make_shared<std::vector<float>>(size);
+  shape_ = dims;
+  stride_ = ideal_strides(dims);
+  offset_ = 0;
+}
+
+Tensor::Tensor(std::shared_ptr<std::vector<float>> memory,
+               std::vector<int> shape, std::vector<int> stride, int offset)
+    : memory_(memory), shape_(shape), stride_(stride), offset_(offset) {}
+
+// ---------- factories ----------
+Tensor Tensor::zeros(std::vector<int> shape) { return Tensor(shape); }
+Tensor Tensor::ones(std::vector<int> shape) { return full(shape, 1); }
+Tensor Tensor::full(std::vector<int> shape, float value) {
+  Tensor T = Tensor(shape);
+  T.fill(value);
+  return T;
+}
+Tensor Tensor::arange(int n) {
+  Tensor T = Tensor({n});
+  for (int i = 0; i < n; i++) {
+    T({i}) = static_cast<float>(i);
+  }
+  return T;
+}
+// TODO add arange override for more specific requirements like start/end etc
+Tensor Tensor::from_data(std::vector<float> values, std::vector<int> shape) {
+  if (static_cast<int>(std::size(values)) != Tensor::numel(shape)) {
+    throw std::invalid_argument(
+        "from_data: got " + std::to_string(std::size(values)) +
+        " values for shape with " + std::to_string(Tensor::numel(shape)) +
+        " elements");
+  }
+  auto storage = std::make_shared<std::vector<float>>(std::move(values));
+  Tensor T = Tensor(storage, shape, ideal_strides(shape));
+  return T;
+}
+
+// ---------- random factories ----------
+// One shared generator for the whole library. The anonymous namespace
+// means it's only visible inside this file.
+namespace {
+std::mt19937
+    gen(42); // fixed default seed, like PyTorch: reproducible out of the box
+}
+
+void Tensor::manual_seed(unsigned int seed) { gen.seed(seed); }
+
+Tensor Tensor::rand(std::vector<int> shape, float low, float high) {
+  Tensor T = Tensor(shape);
+  std::uniform_real_distribution<float> dist(low, high); // [low, high)
+  for (float &x : *T.memory_) {
+    x = dist(gen);
+  }
+  return T;
+}
+
+Tensor Tensor::randn(std::vector<int> shape, float mean, float stddev) {
+  Tensor T = Tensor(shape);
+  std::normal_distribution<float> dist(mean, stddev);
+  for (float &x : *T.memory_) {
+    x = dist(gen);
+  }
+  return T;
+}
+
+// ---------- views ----------
+Tensor Tensor::transpose(int dim1, int dim2) const {
+  dim1 = normalize_dim(dim1, ndim());
+  dim2 = normalize_dim(dim2, ndim());
+  std::vector<int> new_shape = shape_;
+  std::vector<int> new_stride = stride_;
+  std::swap(new_shape[dim1], new_shape[dim2]);
+  std::swap(new_stride[dim1], new_stride[dim2]);
+  Tensor tensor = Tensor(memory_, new_shape, new_stride, offset_);
+  return tensor;
+}
+
+Tensor Tensor::unsqueeze(int dim) const {
+  std::vector<int> new_shape = shape_; // copy
+  dim = normalize_dim(dim, ndim() + 1);
+  new_shape.insert(new_shape.begin() + dim,
+                   1); // put a 1 at position dim, shift the rest right
+
+  std::vector<int> new_stride = stride_;
+  if (dim < ndim()) {
+    new_stride.insert(new_stride.begin() + dim, shape_[dim] * stride_[dim]);
+  } else {
+    new_stride.insert(new_stride.begin() + dim, 1);
+  }
+
+  return Tensor(memory_, new_shape, new_stride, offset_);
+}
+
+Tensor Tensor::squeeze(int dim) const {
+  dim = normalize_dim(dim, ndim());
+  if (shape_[dim] != 1) {
+    return *this;
+  }
+  std::vector<int> new_shape = shape_;
+  new_shape.erase(
+      new_shape.begin() +
+      dim); // removes the element at position dim, shifts the rest left
+
+  std::vector<int> new_stride = stride_;
+  new_stride.erase(
+      new_stride.begin() +
+      dim); // removes the element at position dim, shifts the rest left
+
+  return Tensor(memory_, new_shape, new_stride, offset_);
+}
+
+Tensor Tensor::squeeze() const {
+  std::vector<int> new_shape;
+  std::vector<int> new_stride;
+  for (int i = 0; i < ndim(); i++) {
+    if (shape_[i] != 1) {
+      new_shape.push_back(shape_[i]);
+      new_stride.push_back(stride_[i]);
+    }
+  }
+  return Tensor(memory_, new_shape, new_stride, offset_);
+}
+
+Tensor Tensor::narrow(int dim, int start, int length) const {
+  dim = normalize_dim(dim, ndim());
+  if (!(start >= 0 && length >= 0 && start + length <= shape_[dim])) {
+    throw std::out_of_range("narrow: start (" + std::to_string(start) +
+                            ") + length (" + std::to_string(length) +
+                            ") exceeds size " + std::to_string(shape_[dim]) +
+                            " of dim " + std::to_string(dim));
+  }
+  std::vector<int> new_shape = shape_;
+  new_shape[dim] = length;
+  int new_offset = offset_ + stride_[dim] * start;
+  return Tensor(memory_, new_shape, stride_, new_offset);
+}
+
+Tensor Tensor::select(int dim, int index) const {
+  dim = normalize_dim(dim, ndim());
+  index = normalize_dim(index, shape_[dim]);
+  return narrow(dim, index, 1).squeeze(dim);
+}
+
+Tensor Tensor::permute(std::vector<int> dims) const {
+  if (static_cast<int>(dims.size()) != ndim()) {
+    throw std::invalid_argument("permute: expected " + std::to_string(ndim()) +
+                                " dims, got " + std::to_string(dims.size()));
+  }
+  for (int &d : dims)
+    d = normalize_dim(d, ndim()); // normalise all first
+
+  if (std::set<int>(dims.begin(), dims.end()).size() != dims.size()) {
+    throw std::invalid_argument("permute: dims contain a repeat");
+  }
+
+  std::vector<int> new_shape;
+  std::vector<int> new_stride;
+  for (int i = 0; i < ndim(); i++) {
+    new_shape.push_back(shape_[dims[i]]);
+    new_stride.push_back(stride_[dims[i]]);
+  }
+  return Tensor(memory_, new_shape, new_stride, offset_);
+}
+
+Tensor Tensor::view(std::vector<int> new_shape) const {
+  if (!is_contiguous()) {
+    throw std::runtime_error(
+        "view: tensor is not contiguous, use reshape() instead");
+  }
+  if (numel(new_shape) != numel()) {
+    throw std::invalid_argument("view: cannot view " + std::to_string(numel()) +
+                                " elements as shape with " +
+                                std::to_string(numel(new_shape)));
+  }
+  return Tensor(memory_, new_shape, ideal_strides(new_shape), offset_);
+}
+
+Tensor Tensor::reshape(std::vector<int> new_shape) const {
+  if (!is_contiguous()) {
+    return contiguous().view(new_shape);
+  }
+  return view(new_shape);
+}
+
+Tensor Tensor::flatten() const { return reshape({numel()}); }
+
+// ---------- layout ----------
+Tensor Tensor::contiguous() const {
+  int new_size = numel();
+  std::vector<float> buf(new_size);
+  for (int i = 0; i < new_size; i++) {
+    buf[i] = (*this)(unravel(i));
+  }
+  auto storage = std::make_shared<std::vector<float>>(std::move(buf));
+  Tensor tensor = Tensor(storage, shape_, ideal_strides(shape_), 0);
+  return tensor;
+}
+
+bool Tensor::is_contiguous() const { return ideal_strides() == stride_; }
+
+// ---------- size ----------
+int Tensor::numel() const { return numel(shape_); }
+
+int Tensor::numel(std::vector<int> dims) {
+  int size = 1;
+  for (auto &dim : dims) {
+    size *= dim;
+  }
+  return size;
+}
+
+// ---------- element access ----------
+float Tensor::operator()(std::vector<int> idx) const {
+  check_index(idx);
+  return (*memory_)[flat_index(idx) + offset_];
+}
+
+float &Tensor::operator()(std::vector<int> idx) {
+  check_index(idx);
+  return (*memory_)[flat_index(idx) + offset_];
+}
+
+Tensor &Tensor::fill(float value) {
+  int size = numel();
+  for (int i = 0; i < size; i++) {
+    (*this)(unravel(i)) = value;
+  }
+  return *this;
+}
+
+// ---------- getters ----------
+std::vector<int> Tensor::shape() const { return shape_; }
+std::vector<int> Tensor::stride() const { return stride_; }
+int Tensor::offset() const { return offset_; }
+int Tensor::ndim() const { return static_cast<int>(shape_.size()); }
+
+// ---------- display ----------
+std::ostream &operator<<(std::ostream &os, const Tensor &t) {
+  std::vector<int> idx = {};
+  t.print_recursive(os, idx);
+  return os;
+}
+void Tensor::print() const { std::cout << *this << '\n'; }
+
+// ---------- helpers ----------
+std::vector<int> Tensor::ideal_strides() const { return ideal_strides(shape_); }
+
+std::vector<int> Tensor::ideal_strides(std::vector<int> dims) {
+  if (dims.size() == 0) {
+    return {};
+  }
+  std::vector<int> ideal_stride = std::vector<int>(std::size(dims));
+  ideal_stride[std::size(dims) - 1] = 1;
+  for (int i = std::size(dims) - 2; i >= 0; i--) {
+    ideal_stride[i] = ideal_stride[i + 1] * dims[i + 1];
+  }
+  return ideal_stride;
+}
+
+std::vector<int> Tensor::unravel(int pos) const {
+  std::vector<int> idx = std::vector<int>(std::size(stride_));
+  std::vector<int> ideal = ideal_strides();
+  for (std::size_t i = 0; i < std::size(ideal); i++) {
+    idx[i] = pos / ideal[i];
+    pos %= ideal[i];
+  }
+
+  return idx;
+}
+
+int Tensor::flat_index(std::vector<int> idx) const {
+  int pos = 0;
+
+  for (std::size_t i = 0; i < std::size(idx); i++) {
+    pos += stride_[i] * idx[i];
+  }
+
+  return pos;
+}
+
+int Tensor::normalize_dim(int dim, int range) const {
+  int original = dim;
+  if (dim < 0) {
+    dim = dim + range;
+  }
+  if (dim >= 0 && dim <= range - 1) {
+    return dim;
+  }
+  throw std::out_of_range("index " + std::to_string(original) +
+                          " out of range for size " + std::to_string(range));
+}
+
+void Tensor::print_recursive(std::ostream &os, std::vector<int> &idx) const {
+  if (static_cast<int>(std::size(idx)) == ndim()) {
+    os << (*this)(idx);
+    return;
+  }
+  os << "[";
+  for (int i = 0; i < shape_[std::size(idx)]; i++) {
+    if (i > 0) {
+      os << ", ";
+    }
+    idx.push_back(i);
+    print_recursive(os, idx);
+    idx.pop_back();
+  }
+  os << "]";
+}
+
+void Tensor::check_index(const std::vector<int> &idx) const {
+  if (static_cast<int>(idx.size()) != ndim()) {
+    throw std::invalid_argument("index: expected " + std::to_string(ndim()) +
+                                " indices, got " + std::to_string(idx.size()));
+  }
+  for (int k = 0; k < ndim(); k++) {
+    if (idx[k] < 0 || idx[k] >= shape_[k]) {
+      throw std::out_of_range("index: " + std::to_string(idx[k]) +
+                              " is out of range for dim " + std::to_string(k) +
+                              " with size " + std::to_string(shape_[k]));
+    }
+  }
+}
