@@ -41,6 +41,8 @@ public:
   Tensor reshape(
       std::vector<int> new_shape) const; // copies via contiguous() if needed
   Tensor flatten() const;
+  Tensor expand(
+      std::vector<int> new_shape) const; // size-1 dims broadcast via stride 0
 
   // ---------- layout ----------
   Tensor contiguous() const;
@@ -54,6 +56,7 @@ public:
   float operator()(std::vector<int> idx) const; // read
   float &operator()(std::vector<int> idx);      // write
   Tensor &fill(float value);
+  float item() const; // value of a single-element tensor, throws otherwise
 
   // ---------- getters ----------
   std::vector<int> shape() const;

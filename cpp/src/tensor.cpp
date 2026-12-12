@@ -198,6 +198,32 @@ Tensor Tensor::reshape(std::vector<int> new_shape) const {
 
 Tensor Tensor::flatten() const { return reshape({numel()}); }
 
+Tensor Tensor::expand(std::vector<int> new_shape) const {
+
+  if (!(static_cast<int>(new_shape.size()) >= ndim())) {
+    throw std::invalid_argument(
+        "expand: new shape has " + std::to_string(new_shape.size()) +
+        " dims, but tensor has " + std::to_string(ndim()) +
+        " (expand can add dims, not remove them)");
+  }
+  std::vector<int> new_stride(std::size(new_shape));
+  int offset = static_cast<int>(std::size(new_shape)) - ndim();
+  for (int i = 0; i < ndim(); i++) {
+    if (!(shape_[i] == 1 or shape_[i] == new_shape[offset + i])) {
+      throw std::invalid_argument("expand: cannot expand dim " +
+                                  std::to_string(i) + " of size " +
+                                  std::to_string(shape_[i]) + " to size " +
+                                  std::to_string(new_shape[offset + i]) +
+                                  " (only size-1 dims can be expanded)");
+    } else {
+      if (shape_[i] == new_shape[offset + i]) {
+        new_stride[offset + i] = stride_[i];
+      }
+    }
+  }
+  return Tensor(memory_, new_shape, new_stride, offset_);
+}
+
 // ---------- layout ----------
 Tensor Tensor::contiguous() const {
   int new_size = numel();
@@ -240,6 +266,14 @@ Tensor &Tensor::fill(float value) {
     (*this)(unravel(i)) = value;
   }
   return *this;
+}
+
+float Tensor::item() const {
+  if (numel() != 1) {
+    throw std::runtime_error("item: tensor has " + std::to_string(numel()) +
+                             " elements, expected exactly 1");
+  }
+  return (*memory_)[offset_];
 }
 
 // ---------- getters ----------

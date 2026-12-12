@@ -678,6 +678,161 @@ static bool test_flatten() {
   return true;
 }
 
+/*
+13. expand
+
+{3} expand({4, 3}): shape {4, 3}, strides {0, 1}, every row reads 1, 2, 3
+expanded tensor is not contiguous
+shared memory: write to the original, see it in every row of the expanded tensor
+{4, 1} expand({4, 10}): strides {1, 0}, element {2, 7} reads 3
+{4} unsqueeze(1) then expand({4, 10}): element {3, 9} reads 4
+{4} expand({4, 10}) throws (shapes line up from the right, 4 vs 10)
+{3, 2} expand({3, 4}) throws (dim isn't size 1)
+{3, 2} expand({6}) throws (fewer dims)
+*/
+
+static bool test_expand() {
+
+  Tensor bias = Tensor::from_data({1, 2, 3}, {3});
+
+  // {3} expand({4, 3}): shape {4, 3}, strides {0, 1}, every row reads 1, 2, 3
+
+  Tensor expanded = bias.expand({4, 3});
+
+  std::vector<int> expected_shape = {4, 3};
+  std::vector<int> expected_strides = {0, 1};
+  std::vector<float> expected_values = {1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3};
+
+  if (!(expanded.shape() == expected_shape &&
+        expanded.stride() == expected_strides &&
+        check_values(expanded, expected_values))) {
+    return false;
+  }
+
+  // expanded tensor is not contiguous
+
+  if (expanded.is_contiguous()) {
+    return false;
+  }
+
+  // shared memory: write to the original, see it in every row of the expanded
+  // tensor
+
+  bias({1}) = 99;
+  for (int i = 0; i < 4; i++) {
+    if (expanded({i, 1}) != 99) {
+      return false;
+    }
+  }
+
+  // {4, 1} expand({4, 10}): strides {1, 0}, element {2, 7} reads 3
+
+  Tensor column = Tensor::from_data({1, 2, 3, 4}, {4, 1});
+  Tensor expanded_column = column.expand({4, 10});
+
+  std::vector<int> expected_strides_column = {1, 0};
+
+  if (!(expanded_column.stride() == expected_strides_column &&
+        expanded_column({2, 7}) == 3)) {
+    return false;
+  }
+
+  // {4} unsqueeze(1) then expand({4, 10}): element {3, 9} reads 4
+
+  Tensor v = Tensor::from_data({1, 2, 3, 4}, {4});
+  Tensor unsqueezed = v.unsqueeze(1).expand({4, 10});
+
+  if (unsqueezed({3, 9}) != 4) {
+    return false;
+  }
+
+  // {4} expand({4, 10}) throws (shapes line up from the right, 4 vs 10)
+
+  try {
+    v.expand({4, 10});
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  // {3, 2} expand({3, 4}) throws (dim isn't size 1)
+
+  Tensor m = Tensor::from_data({1, 2, 3, 4, 5, 6}, {3, 2});
+
+  try {
+    m.expand({3, 4});
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  // {3, 2} expand({6}) throws (fewer dims)
+
+  try {
+    m.expand({6});
+    return false;
+  } catch (const std::invalid_argument &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  return true;
+}
+
+/*
+14. item
+
+{1} tensor: item() returns its value
+{1, 1} tensor: item() returns its value
+0-D tensor from select: item() returns its value
+single element reached through narrow (non-zero offset): reads 6
+{3, 4} item() throws (more than one element)
+*/
+
+static bool test_item() {
+
+  // {1} tensor: item() returns its value
+
+  if (Tensor::from_data({7}, {1}).item() != 7) {
+    return false;
+  }
+
+  // {1, 1} tensor: item() returns its value
+
+  if (Tensor::from_data({5}, {1, 1}).item() != 5) {
+    return false;
+  }
+
+  // 0-D tensor from select: item() returns its value
+
+  if (Tensor::arange(5).select(0, 1).item() != 1) {
+    return false;
+  }
+
+  // single element reached through narrow (non-zero offset): reads 6
+
+  Tensor base_tensor = Tensor::from_data({1, 2, 3, 4, 5, 6}, {2, 3});
+  Tensor single = base_tensor.narrow(0, 1, 1).narrow(1, 2, 1);
+
+  if (single.item() != 6) {
+    return false;
+  }
+
+  // {3, 4} item() throws (more than one element)
+
+  try {
+    Tensor::zeros({3, 4}).item();
+    return false;
+  } catch (const std::runtime_error &e) {
+  } catch (const std::exception &e) {
+    return false;
+  }
+
+  return true;
+}
+
 // main
 int main() {
   // Run the individual tests
@@ -703,7 +858,10 @@ int main() {
       {"test_permute", test_permute},
       {"test_view", test_view},
       {"test_reshape", test_reshape},
-      {"test_flatten", test_flatten}};
+      {"test_flatten", test_flatten},
+      {"test_flatten", test_flatten},
+      {"test_expand", test_expand},
+      {"test_item", test_item}};
 
   int failures = 0;
   for (const Test &test : tests) {
